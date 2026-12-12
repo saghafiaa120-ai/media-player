@@ -1,0 +1,139 @@
+/* ===========================================================================
+   Latte Music — design tokens
+   Two warm themes: "latte" (light brown) and "mocha" (dark roast).
+   =========================================================================== */
+
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", "Vazirmatn", "Inter", system-ui,
+          -apple-system, "Noto Sans", Tahoma, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Vazirmatn", "Inter",
+                  system-ui, -apple-system, "Noto Sans", Tahoma, sans-serif;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+
+  --sidebar-w: 262px;
+  --now-w: 336px;
+  --player-h: 92px;
+
+  --ease: cubic-bezier(.22, .61, .36, 1);
+  --fast: 130ms var(--ease);
+  --slow: 260ms var(--ease);
+}
+
+/* ── light roast ─────────────────────────────────────────────────────────── */
+[data-theme="latte"] {
+  --bg: #f4ece1;
+  --bg-deep: #ece0d1;
+  --surface: #fffaf3;
+  --surface-2: #f9f0e4;
+  --surface-3: #f1e5d6;
+  --line: rgba(122, 88, 58, .13);
+  --line-2: rgba(122, 88, 58, .26);
+  --text: #3b2b1f;
+  --text-2: #6b5340;
+  --muted: #907763;
+  --faint: #b6a08b;
+  --accent: #a9744f;
+  --accent-2: #c69a6e;
+  --accent-3: #8d5c3c;
+  --accent-ink: #fff8f0;
+  --accent-soft: rgba(169, 116, 79, .11);
+  --accent-glow: rgba(169, 116, 79, .28);
+  --danger: #b3543f;
+  --shadow-sm: 0 1px 2px rgba(90, 60, 35, .07);
+  --shadow-md: 0 10px 26px -14px rgba(90, 60, 35, .42);
+  --shadow-lg: 0 26px 60px -26px rgba(70, 45, 25, .48);
+  --scrim: rgba(52, 34, 22, .38);
+  --viz: #a9744f;
+}
+
+/* ── dark roast ──────────────────────────────────────────────────────────── */
+[data-theme="mocha"] {
+  --bg: #191210;
+  --bg-deep: #120d0b;
+  --surface: #231a15;
+  --surface-2: #2b201a;
+  --surface-3: #34271f;
+  --line: rgba(255, 226, 200, .085);
+  --line-2: rgba(255, 226, 200, .18);
+  --text: #f3e7d9;
+  --text-2: #d3bfa9;
+  --muted: #a68e78;
+  --faint: #7b6654;
+  --accent: #cf9668;
+  --accent-2: #e3b285;
+  --accent-3: #f0c69d;
+  --accent-ink: #2a1a10;
+  --accent-soft: rgba(207, 150, 104, .14);
+  --accent-glow: rgba(207, 150, 104, .34);
+  --danger: #e0806b;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow-md: 0 12px 30px -14px rgba(0, 0, 0, .7);
+  --shadow-lg: 0 30px 70px -28px rgba(0, 0, 0, .85);
+  --scrim: rgba(0, 0, 0, .55);
+  --viz: #cf9668;
+}
+
+/* ── reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+img { display: block; max-width: 100%; }
+a { color: var(--accent); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection { background: var(--accent-glow); }
+
+/* icons */
+.i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 99px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: content-box; }

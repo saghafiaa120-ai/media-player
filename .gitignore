@@ -1,0 +1,17 @@
+# build output
+/target
+**/*.rs.bk
+*.pdb
+
+# local state
+state.json
+*.log
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# test fixtures
+.testmusic/

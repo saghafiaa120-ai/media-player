@@ -1,0 +1,54 @@
+[package]
+name = "lattemusic"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Latte Music - a fast, local-first music player with a warm web UI, written in Rust"
+authors = ["Latte Music contributors"]
+license = "MIT"
+repository = "https://github.com/your-name/latte-music"
+keywords = ["music", "player", "audio", "axum", "desktop"]
+categories = ["multimedia::audio", "web-programming::http-server"]
+readme = "README.md"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+dirs = "7.0.0"
+image = { version = "0.25.9", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
+lofty = "0.26.0"
+mime_guess = "2.0.5"
+rayon = "1.12.0"
+rust-embed = "8.14.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["full"] }
+tokio-util = { version = "0.7.20", features = ["io"] }
+walkdir = "3.1.0"
+webbrowser = "1.2.8"
+
+[features]
+default = []
+# Native desktop window (WebView2). Build with:
+#   cargo run --release --features desktop -- --app
+desktop = ["dep:wry", "dep:tao"]
+
+[dependencies.wry]
+version = "0.58"
+optional = true
+
+[dependencies.tao]
+version = "0.38"
+optional = true
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

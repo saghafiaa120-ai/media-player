@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" data-theme="latte">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Latte Music</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a9744f'/%3E%3Cpath d='M11 9v10.2a3.3 3.3 0 1 0 2 3V13l8-2v6.2a3.3 3.3 0 1 0 2 3V7z' fill='%23fff8f0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ── icon sprite ─────────────────────────────────────────────────────── -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="3.6" height="15" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="4.5" width="3.6" height="15" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l10 7-10 7z" fill="currentColor" stroke="none"/><rect x="17.5" y="5" width="2.4" height="14" rx="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5L8 12l10 7z" fill="currentColor" stroke="none"/><rect x="4.1" y="5" width="2.4" height="14" rx="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 4h4v4M20 4l-6.5 6.5M4 20l6-6M16 20h4v-4M20 20l-5-5M4 4l4 4"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></symbol>
+  <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 12v3a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/><path d="M11.4 15.2h1.3v-4l-1.2.7"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.5 3C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2 2 0 0 1 5 5.5h3.6l2 2.4H19a2 2 0 0 1 2 2v8.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6.2l10-2.2v11.4"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="15.4" r="2.6"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.5 7M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14.5 5.5l4 4"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z"/><path d="M15.6 9a4.2 4.2 0 0 1 0 6M18.4 6.4a7.6 7.6 0 0 1 0 11.2"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.5v13L7.2 14.5H4z"/><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7"/><path d="M17 12.5v6.2"/><circle cx="18.6" cy="19.2" r="1.9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9.2" y="3.2" width="5.6" height="10.4" rx="2.8"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24"><path d="M5 20V10M5 6.5V4M12 20v-6M12 10V4M19 20v-3M19 13V4"/><circle cx="5" cy="8.2" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="15" r="1.7"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.5 5.5l6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.4A8.5 8.5 0 0 1 9.6 4 8.6 8.6 0 1 0 20 14.4z"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2.2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M6.5 13.4h.01M10 13.4h.01M13.5 13.4h.01M17 13.4h.01M8 16h8"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4.4h-4.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.8l4.4 4.2L19 6.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.4V12l3.2 2"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 8.4A1.9 1.9 0 0 1 4.9 6.5h3.4l1.9 2.2H18a1.9 1.9 0 0 1 1.9 1.9v1.1"/><path d="M3 9.6h18l-2 9.1a1.9 1.9 0 0 1-1.9 1.5H5.9A1.9 1.9 0 0 1 4 18.7z"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M15 20h5v-5M9 20H4v-5"/></symbol>
+</svg>
+
+<!-- ── app shell ───────────────────────────────────────────────────────── -->
+<div class="app" id="app">
+
+  <!-- sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M11 9v10.2a3.3 3.3 0 1 0 2 3V13l8-2v6.2a3.3 3.3 0 1 0 2 3V7z"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Latte</span>
+        <span class="brand-sub">music</span>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item is-active" data-view="songs">
+        <svg class="i"><use href="#i-music"/></svg><span>All songs</span><em id="countSongs">0</em>
+      </button>
+      <button class="nav-item" data-view="albums">
+        <svg class="i"><use href="#i-disc"/></svg><span>Albums</span><em id="countAlbums">0</em>
+      </button>
+      <button class="nav-item" data-view="artists">
+        <svg class="i"><use href="#i-mic"/></svg><span>Artists</span><em id="countArtists">0</em>
+      </button>
+      <button class="nav-item" data-view="favorites">
+        <svg class="i"><use href="#i-heart"/></svg><span>Favorites</span><em id="countFav">0</em>
+      </button>
+    </nav>
+
+    <div class="side-block">
+      <div class="side-head">
+        <span>Playlists</span>
+        <button class="icon-btn sm" id="btnNewPlaylist" title="New playlist"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="side-list" id="playlistList"></div>
+    </div>
+
+    <div class="side-block">
+      <div class="side-head">
+        <span>Folders</span>
+        <button class="icon-btn sm" id="btnAddFolder" title="Add music folder"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="side-list" id="folderList"></div>
+    </div>
+
+    <div class="side-foot">
+      <button class="ghost-btn" id="btnTheme"><svg class="i"><use href="#i-sun"/></svg><span>Latte</span></button>
+      <button class="ghost-btn" id="btnShortcuts"><svg class="i"><use href="#i-keyboard"/></svg><span>Keys</span></button>
+      <span class="ver" id="appVersion"></span>
+    </div>
+  </aside>
+
+  <!-- main -->
+  <main class="main">
+    <header class="topbar">
+      <div class="search">
+        <svg class="i"><use href="#i-search"/></svg>
+        <input id="search" type="search" placeholder="Search songs, artists, albums…" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </div>
+      <div class="top-actions">
+        <div class="seg" id="viewToggle">
+          <button data-mode="list" class="is-active" title="List view"><svg class="i"><use href="#i-list"/></svg></button>
+          <button data-mode="grid" title="Grid view"><svg class="i"><use href="#i-grid"/></svg></button>
+        </div>
+        <div class="select-wrap">
+          <select id="sortSelect" class="select" title="Sort by">
+            <option value="title">Title</option>
+            <option value="artist">Artist</option>
+            <option value="album">Album</option>
+            <option value="duration">Duration</option>
+            <option value="year">Year</option>
+            <option value="added">Date added</option>
+            <option value="format">Format</option>
+          </select>
+        </div>
+        <button class="icon-btn" id="btnSortDir" title="Toggle direction"><svg class="i"><use href="#i-arrow-up"/></svg></button>
+        <button class="icon-btn" id="btnRescan" title="Rescan library"><svg class="i"><use href="#i-refresh"/></svg></button>
+        <button class="icon-btn" id="btnNow" title="Now playing panel"><svg class="i"><use href="#i-disc"/></svg></button>
+      </div>
+    </header>
+
+    <div class="scanbar" id="scanbar">
+      <div class="scanbar-track"><div class="scanbar-fill" id="scanFill"></div></div>
+      <span id="scanText">Scanning…</span>
+    </div>
+
+    <section class="content" id="content">
+      <div id="page"></div>
+    </section>
+  </main>
+
+  <!-- now playing -->
+  <aside class="now" id="nowPanel">
+    <div class="now-head">
+      <span>Now playing</span>
+      <button class="icon-btn sm" id="btnCloseNow" title="Hide panel"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="now-art" id="nowArt">
+      <div class="art-glow" id="artGlow"></div>
+      <img id="npArt" alt="" hidden>
+      <div class="art-ph"><svg class="i"><use href="#i-music"/></svg></div>
+    </div>
+
+    <div class="now-title" id="npTitle">Nothing playing</div>
+    <div class="now-artist" id="npArtist">Pick a song to get started</div>
+    <div class="now-tags" id="npTags"></div>
+
+    <canvas class="viz" id="viz" width="600" height="120"></canvas>
+
+    <div class="tabs" id="nowTabs">
+      <button data-tab="queue" class="is-active">Queue</button>
+      <button data-tab="lyrics">Lyrics</button>
+      <button data-tab="info">Info</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </aside>
+
+  <!-- player bar -->
+  <footer class="player">
+    <div class="p-left">
+      <div class="mini-art" id="miniArt"><img id="pArt" alt="" hidden><svg class="i"><use href="#i-music"/></svg></div>
+      <div class="mini-meta">
+        <div class="mini-title" id="pTitle"></div>
+        <div class="mini-artist" id="pArtist"></div>
+      </div>
+      <button class="icon-btn heart" id="btnFav" title="Favorite (F)"><svg class="i"><use href="#i-heart"/></svg></button>
+    </div>
+
+    <div class="p-center">
+      <div class="controls">
+        <button class="icon-btn" id="btnShuffle" title="Shuffle (S)"><svg class="i"><use href="#i-shuffle"/></svg></button>
+        <button class="icon-btn" id="btnPrev" title="Previous (Shift+←)"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button class="play-btn" id="btnPlay" title="Play / pause (Space)"><svg class="i"><use href="#i-play"/></svg></button>
+        <button class="icon-btn" id="btnNext" title="Next (Shift+→)"><svg class="i"><use href="#i-next"/></svg></button>
+        <button class="icon-btn" id="btnRepeat" title="Repeat (R)"><svg class="i"><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="seek-row">
+        <span class="time" id="tCur">0:00</span>
+        <div class="seek" id="seek" role="slider" aria-label="Seek">
+          <div class="seek-track"><div class="seek-buf" id="seekBuf"></div><div class="seek-fill" id="seekFill"></div></div>
+          <div class="seek-knob" id="seekKnob"></div>
+        </div>
+        <span class="time" id="tDur">0:00</span>
+      </div>
+    </div>
+
+    <div class="p-right">
+      <button class="icon-btn" id="btnLyrics" title="Lyrics"><svg class="i"><use href="#i-mic"/></svg></button>
+      <button class="icon-btn" id="btnQueue" title="Queue"><svg class="i"><use href="#i-queue"/></svg></button>
+      <button class="icon-btn" id="btnEq" title="Equalizer"><svg class="i"><use href="#i-eq"/></svg></button>
+      <button class="rate-btn" id="btnRate" title="Playback speed">1.0×</button>
+      <button class="icon-btn" id="btnMute" title="Mute (M)"><svg class="i"><use href="#i-volume"/></svg></button>
+      <div class="vol" id="vol" role="slider" aria-label="Volume">
+        <div class="vol-track"><div class="vol-fill" id="volFill"></div></div>
+      </div>
+      <button class="icon-btn" id="btnExpand" title="Full screen"><svg class="i"><use href="#i-expand"/></svg></button>
+    </div>
+  </footer>
+</div>
+
+<!-- floating layers -->
+<div class="eq-panel" id="eqPanel" hidden>
+  <div class="eq-head">
+    <strong>Equalizer</strong>
+    <label class="switch"><input type="checkbox" id="eqEnable"><span></span></label>
+  </div>
+  <div class="eq-presets" id="eqPresets"></div>
+  <div class="eq-bands" id="eqBands"></div>
+  <div class="eq-foot">
+    <button class="ghost-btn" id="eqReset">Reset</button>
+    <span class="hint">10-band · ±12 dB</span>
+  </div>
+</div>
+
+<div class="ctx" id="ctxMenu" hidden></div>
+<div class="modal-root" id="modalRoot" hidden></div>
+<div class="toasts" id="toasts"></div>
+<audio id="audio" preload="auto"></audio>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
