@@ -6,6 +6,17 @@
 //!
 //! Run `lattemusic --help` for the command line flags.
 
+#![cfg_attr(
+    all(
+        target_os = "windows",
+        any(
+            all(feature = "desktop", not(debug_assertions)),
+            all(feature = "native-preview", not(feature = "desktop"))
+        )
+    ),
+    windows_subsystem = "windows"
+)]
+
 mod api;
 mod config;
 mod model;
@@ -16,6 +27,8 @@ mod stream;
 
 #[cfg(feature = "desktop")]
 mod desktop;
+#[cfg(all(windows, feature = "native-preview"))]
+mod native;
 
 use anyhow::Result;
 
@@ -24,6 +37,19 @@ fn main() -> Result<()> {
         Some(args) => args,
         None => return Ok(()),
     };
+
+    let launch_preview = cfg!(all(
+        windows,
+        feature = "native-preview",
+        not(feature = "desktop")
+    )) && !args.no_open
+        && !args.app;
+    if args.native || launch_preview {
+        #[cfg(all(windows, feature = "native-preview"))]
+        return native::run(&args.folders);
+        #[cfg(not(all(windows, feature = "native-preview")))]
+        anyhow::bail!("--native requires Windows and --features native-preview");
+    }
 
     // Two worker threads are plenty for a localhost HTTP server and keep the
     // resident set small; heavy tag parsing runs on the blocking pool instead.
@@ -41,14 +67,9 @@ fn main() -> Result<()> {
     println!("     state file    {}", config::state_path().display());
     println!();
 
-    if !args.no_open {
-        let _ = webbrowser::open(&url);
-    }
-
     #[cfg(feature = "desktop")]
-    if args.app {
-        desktop::run_window(&url)?;
-        return Ok(());
+    if args.app || (cfg!(target_os = "windows") && !args.no_open) {
+        return desktop::run_window(&url);
     }
 
     #[cfg(not(feature = "desktop"))]
@@ -56,6 +77,10 @@ fn main() -> Result<()> {
         eprintln!(
             "[latte] --app needs a build with `--features desktop`; using the browser instead"
         );
+    }
+
+    if !args.no_open {
+        let _ = webbrowser::open(&url);
     }
 
     runtime.block_on(async {

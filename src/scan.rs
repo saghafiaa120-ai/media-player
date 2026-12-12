@@ -262,13 +262,13 @@ pub fn extract_art_by_path(track_path: &str) -> Option<(String, Vec<u8>)> {
 /// Downscale cover art to a small JPEG for list/grid thumbnails.
 /// Keeping thumbs at 180 px means the browser decodes a few KB instead of
 /// tens of megabytes per row.
-pub fn make_thumbnail(data: &[u8]) -> Option<Vec<u8>> {
+pub fn make_thumbnail(data: &[u8], edge: u32) -> Option<Vec<u8>> {
     // Refuse absurd inputs: decoding a 50 MB bitmap to save memory is a bad trade.
     if data.len() > 12 * 1024 * 1024 {
         return None;
     }
     let img = image::load_from_memory(data).ok()?;
-    let thumb = img.thumbnail(180, 180);
+    let thumb = img.thumbnail(edge, edge);
     let mut out: Vec<u8> = Vec::with_capacity(16 * 1024);
     thumb
         .write_to(

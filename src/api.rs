@@ -249,8 +249,14 @@ pub async fn track_art(
     let Some(track) = track else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let thumb = q.size.as_deref() == Some("thumb");
-    match st.art_for(&track, thumb).await {
+    use crate::state::ArtSize;
+    let size = match q.size.as_deref() {
+        Some("small") => ArtSize::Small,
+        Some("thumb") => ArtSize::Thumb,
+        Some("preview") => ArtSize::Preview,
+        _ => ArtSize::Full,
+    };
+    match st.art_for(&track, size).await {
         Some(art) => (
             [
                 (header::CONTENT_TYPE, art.mime.as_str()),

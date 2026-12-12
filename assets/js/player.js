@@ -38,6 +38,7 @@ export class Player {
     this.eqEnabled = false;
     this._listeners = new Map();
     this._raf = 0;
+    this._lastDraw = -Infinity;
     this._data = null;
     this._levels = new Float32Array(40);
 
@@ -358,12 +359,22 @@ export class Player {
   /* ── visualizer ───────────────────────────────────────────────────────── */
   drawVisualizer() {
     if (!this.canvas || this._raf) return;
-    this._raf = requestAnimationFrame(() => {
+    this._raf = requestAnimationFrame((now) => {
       this._raf = 0;
       const canvas = this.canvas;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      if (!w || !h) return;
+      if (!w || !h) {
+        if (canvas.width || canvas.height) {
+          canvas.width = canvas.height = 0;
+        }
+        return;
+      }
+      if (now - this._lastDraw < 32) {
+        this.drawVisualizer();
+        return;
+      }
+      this._lastDraw = now;
 
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -427,7 +438,7 @@ export class Player {
         artist: t.artist || "Unknown artist",
         album: t.album || "",
         artwork: t.has_art
-          ? [{ src: new URL(api.artUrl(t.id), location.href).href, sizes: "512x512", type: "image/jpeg" }]
+          ? [{ src: new URL(api.artUrl(t.id, "thumb"), location.href).href, type: "image/jpeg" }]
           : [],
       });
       const set = (action, fn) => {

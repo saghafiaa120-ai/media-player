@@ -13,6 +13,7 @@ pub struct Args {
     pub port: u16,
     pub no_open: bool,
     pub app: bool,
+    pub native: bool,
     pub folders: Vec<String>,
 }
 
@@ -22,6 +23,7 @@ impl Default for Args {
             port: DEFAULT_PORT,
             no_open: false,
             app: false,
+            native: false,
             folders: Vec::new(),
         }
     }
@@ -43,6 +45,7 @@ impl Args {
                     let v = it.next().context("--folder needs a path")?;
                     args.folders.push(v);
                 }
+                "--native" => args.native = true,
                 "--help" | "-h" => {
                     print_help();
                     return Ok(None);

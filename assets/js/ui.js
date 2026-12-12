@@ -41,7 +41,8 @@ let lyrics = null;
 
 const ui = {
   list: [],
-  rendered: 0,
+  rowStart: -1,
+  rowEnd: -1,
   tab: "queue",
   selectedId: null,
   lastScanRunning: false,
@@ -154,7 +155,7 @@ function renderSidebar() {
           <span class="sub">${p.tracks.length}</span>
         </button>`,
       )
-      .join("") || `<div class="side-empty">No playlists yet</div>`;
+      .join("");
 
   el.folderList.innerHTML =
     store.folders
@@ -239,7 +240,6 @@ function renderTracksView() {
     (store.viewMode === "grid" ? "" : tableHead()) +
     `<div id="rows"></div>`;
 
-  ui.rendered = 0;
   if (store.viewMode === "grid") renderTrackGrid(list);
   else paintRows(true);
 
@@ -253,7 +253,9 @@ function renderTracksView() {
         <p>${
           store.query.trim()
             ? "No track matches your search."
-            : store.view === "favorites"
+            : store.view === "playlist"
+              ? "Open a song’s menu and choose Add to playlist to add it here."
+              : store.view === "favorites"
               ? "Hit the heart on a song to keep it here."
               : "Point Latte Music at a folder full of audio files — MP3, FLAC, M4A, OGG, WAV and friends."
         }</p>
@@ -353,7 +355,7 @@ function renderCollection() {
       <div class="collection-art">
         ${
           c.artId
-            ? `<img src="${api.artUrl(c.artId)}" alt="" onerror="this.style.visibility='hidden'">`
+            ? `<img src="${api.artUrl(c.artId, "preview")}" alt="" onerror="this.style.visibility='hidden'">`
             : `<div class="ph">${icon(c.kind === "album" ? "disc" : "mic")}</div>`
         }
       </div>
@@ -373,16 +375,15 @@ function renderCollection() {
     ${tableHead()}
     <div id="rows"></div>`;
 
-  ui.rendered = 0;
   paintRows(true);
   markPlaying(player?.current?.id);
 }
 
 function rowHTML(t, i, playingId) {
   const thumb = t.has_art
-    ? `<img class="thumb" src="${api.artUrl(t.id, "thumb")}" loading="lazy" decoding="async" alt="" onerror="this.style.visibility='hidden'">`
+    ? `<img class="thumb" src="${api.artUrl(t.id, "small")}" loading="lazy" decoding="async" alt="" onerror="this.style.visibility='hidden'">`
     : `<div class="thumb-ph">${icon("music")}</div>`;
-  return `<div class="row ${t.id === playingId ? "is-playing" : ""}" data-id="${t.id}" data-index="${i}">
+  return `<div class="row ${t.id === playingId ? "is-playing" : ""} ${t.id === ui.selectedId ? "is-sel" : ""}" data-id="${t.id}" data-index="${i}">
     <div class="c-idx"><span class="idx">${i + 1}</span><button class="row-play" data-play data-track-control aria-label="Play">${icon("play")}</button></div>
     <div class="c-title">
       ${thumb}
@@ -399,22 +400,37 @@ function rowHTML(t, i, playingId) {
   </div>`;
 }
 
-const CHUNK = 140;
+const ROW_HEIGHT = 56;
+const OVERSCAN = 8;
 
-function paintRows(reset) {
+function paintRows(reset = false) {
   const holder = $("#rows");
   if (!holder) return;
-  if (reset) {
-    holder.innerHTML = "";
-    ui.rendered = 0;
-  }
-  const end = Math.min(ui.list.length, ui.rendered + CHUNK);
-  if (end <= ui.rendered) return;
+  const viewport = el.content.getBoundingClientRect();
+  const top = holder.getBoundingClientRect().top;
+  const last = ui.list.length;
+  const start = Math.max(0, Math.min(last, Math.floor((viewport.top - top) / ROW_HEIGHT) - OVERSCAN));
+  const end = Math.max(start, Math.min(last, Math.ceil((viewport.bottom - top) / ROW_HEIGHT) + OVERSCAN));
+  if (!reset && start === ui.rowStart && end === ui.rowEnd) return;
+
+  holder.style.paddingTop = `${start * ROW_HEIGHT}px`;
+  holder.style.paddingBottom = `${(last - end) * ROW_HEIGHT}px`;
   const playingId = player?.current?.id;
-  let html = "";
-  for (let i = ui.rendered; i < end; i++) html += rowHTML(ui.list[i], i, playingId);
-  holder.insertAdjacentHTML("beforeend", html);
-  ui.rendered = end;
+  const rows = (first, stop) => {
+    let html = "";
+    for (let i = first; i < stop; i++) html += rowHTML(ui.list[i], i, playingId);
+    return html;
+  };
+  if (reset || start >= ui.rowEnd || end <= ui.rowStart) {
+    holder.innerHTML = rows(start, end);
+  } else {
+    for (let i = ui.rowStart; i < start; i++) holder.firstElementChild.remove();
+    for (let i = end; i < ui.rowEnd; i++) holder.lastElementChild.remove();
+    if (start < ui.rowStart) holder.insertAdjacentHTML("afterbegin", rows(start, ui.rowStart));
+    if (end > ui.rowEnd) holder.insertAdjacentHTML("beforeend", rows(ui.rowEnd, end));
+  }
+  ui.rowStart = start;
+  ui.rowEnd = end;
   markPlaying(playingId);
 }
 
@@ -435,22 +451,18 @@ function setPlayIcon(button, playing) {
 /* ── now playing ─────────────────────────────────────────────────────────── */
 
 function renderNowPlaying(t) {
-  const hasArt = !!(t && t.has_art);
-  const url = t ? api.artUrl(t.id) : "";
-
-  el.npArt.hidden = !hasArt;
-  el.pArt.hidden = !hasArt;
-  if (hasArt) {
-    el.npArt.src = url;
-    el.pArt.src = url;
-    el.artGlow.style.backgroundImage = `url("${url}")`;
-    el.nowArt.classList.add("has-art");
-  } else {
-    el.npArt.removeAttribute("src");
-    el.pArt.removeAttribute("src");
-    el.artGlow.style.backgroundImage = "";
-    el.nowArt.classList.remove("has-art");
+  const art = t?.has_art ? t.id : null;
+  const panelVisible = !!el.nowArt.getClientRects().length;
+  const preview = art && panelVisible ? api.artUrl(art, "preview") : null;
+  const small = art ? api.artUrl(art, "small") : null;
+  el.npArt.hidden = !preview;
+  el.pArt.hidden = !small;
+  for (const [img, url] of [[el.npArt, preview], [el.pArt, small]]) {
+    if (url && img.getAttribute("src") !== url) img.src = url;
+    if (!url) img.removeAttribute("src");
   }
+  el.artGlow.style.backgroundImage = preview ? `url("${preview}")` : "";
+  el.nowArt.classList.toggle("has-art", !!preview);
 
   el.npTitle.textContent = t ? t.title || t.file_name : "Nothing playing";
   el.npArtist.textContent = t ? artistOf(t) : "Pick a song to get started";
@@ -477,9 +489,11 @@ function renderNowPlaying(t) {
   el.viz.classList.toggle("is-off", !t);
   document.title = t ? `${t.title || t.file_name} · ${artistOf(t)} — Latte Music` : "Latte Music";
 
-  if (ui.tab === "lyrics") lyrics.load(t?.id || null);
-  if (ui.tab === "info") renderInfo();
-  if (ui.tab === "queue") renderQueue();
+  if (panelVisible) renderPanel();
+  else {
+    lyrics.load(null);
+    el.tabBody.replaceChildren();
+  }
   markPlaying(t?.id);
 }
 
@@ -522,19 +536,22 @@ function renderVolume() {
 /* ── tabs ────────────────────────────────────────────────────────────────── */
 
 function setTab(tab) {
+  if (tab !== ui.tab) el.tabBody.replaceChildren();
   ui.tab = tab;
   el.nowTabs.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === tab));
   if (tab !== "lyrics") lyrics.load(null);
-  if (tab === "queue") renderQueue();
-  else if (tab === "lyrics") {
-    el.tabBody.innerHTML = "";
-    lyrics.trackId = null;
-    lyrics.load(player?.current?.id || null);
-  } else renderInfo();
+  renderPanel();
+}
+
+function renderPanel() {
+  if (!el.nowArt.getClientRects().length) return;
+  if (ui.tab === "queue") renderQueue();
+  else if (ui.tab === "lyrics") lyrics.load(player?.current?.id || null);
+  else renderInfo();
 }
 
 function renderQueue() {
-  if (ui.tab !== "queue") return;
+  if (ui.tab !== "queue" || !el.nowArt.getClientRects().length) return;
   const queue = player?.queue || [];
   const cur = player?.index ?? -1;
   const upNext = queue.slice(Math.max(0, cur + 1));
@@ -1062,12 +1079,18 @@ function bindEvents() {
   $("#btnNewPlaylist").addEventListener("click", async () => {
     const name = await promptDialog({ title: "New playlist", placeholder: "Late night drive", confirmText: "Create" });
     if (name == null) return;
-    const pl = await api.createPlaylist(name || "New playlist");
-    store.playlists.push(pl);
-    store.view = "playlist";
-    store.playlistId = pl.id;
-    renderAll();
-    toast(`Created “${pl.name}”`);
+    try {
+      const pl = await api.createPlaylist(name);
+      store.playlists.push(pl);
+      store.view = "playlist";
+      store.playlistId = pl.id;
+      store.query = "";
+      el.search.value = "";
+      renderAll();
+      toast(`Created “${pl.name}”`);
+    } catch (error) {
+      toast(error.message || "Could not create playlist");
+    }
   });
 
   $("#btnAddFolder").addEventListener("click", openFolderBrowser);
@@ -1199,12 +1222,9 @@ function bindEvents() {
     if (t) openCtx(e.clientX, e.clientY, trackMenu(t));
   });
 
-  /* lazy row painting */
-  el.content.addEventListener("scroll", () => {
-    if (el.content.scrollTop + el.content.clientHeight > el.content.scrollHeight - 420) {
-      paintRows(false);
-    }
-  });
+  el.content.addEventListener("scroll", () => paintRows(), { passive: true });
+  new ResizeObserver(() => paintRows()).observe(el.content);
+  window.matchMedia("(max-width: 1080px)").addEventListener("change", () => renderNowPlaying(player.current));
 
   /* transport */
   el.btnPlay.addEventListener("click", () => player.toggle());
@@ -1267,7 +1287,7 @@ function bindEvents() {
     if (!el.eqPanel.hidden && !e.target.closest("#eqPanel") && !e.target.closest("#btnEq")) {
       el.eqPanel.hidden = true;
     }
-    if (!el.ctx.hidden && !e.target.closest("#ctxMenu")) closeCtx();
+    if (!el.ctx.hidden && !e.target.closest("#ctxMenu, [data-more]")) closeCtx();
   });
 
   /* theme + shortcuts */
@@ -1343,8 +1363,9 @@ function toggleTrack(list, index) {
 }
 
 function toggleNowPanel(force) {
-  const hidden = typeof force === "boolean" ? !force : el.app.classList.contains("no-now");
+  const hidden = typeof force === "boolean" ? !force : !el.app.classList.contains("no-now");
   el.app.classList.toggle("no-now", hidden);
+  renderNowPlaying(player.current);
 }
 
 /* ── sliders ─────────────────────────────────────────────────────────────── */

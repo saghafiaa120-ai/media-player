@@ -9,20 +9,31 @@ use anyhow::Result;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop};
-use tao::window::WindowBuilder;
-use wry::WebViewBuilder;
+use tao::window::{Icon, WindowBuilder};
+use wry::{WebContext, WebViewBuilder};
 
 pub fn run_window(url: &str) -> Result<()> {
     let event_loop = EventLoop::new();
+    let logo = image::load_from_memory(include_bytes!("../assets/latte-logo.png"))?.into_rgba8();
+    let (width, height) = logo.dimensions();
+    let icon = Icon::from_rgba(logo.into_raw(), width, height)?;
     let window = WindowBuilder::new()
         .with_title("Latte Music")
         .with_inner_size(LogicalSize::new(1280.0, 840.0))
         .with_min_inner_size(LogicalSize::new(880.0, 560.0))
-        .build(&event_loop)?;
+        .with_window_icon(Some(icon.clone()));
 
-    let _webview = WebViewBuilder::new()
+    #[cfg(target_os = "windows")]
+    let window = {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        window.with_taskbar_icon(Some(icon))
+    };
+    let window = window.build(&event_loop)?;
+    let data_dir = dirs::data_local_dir().map(|dir| dir.join("LatteMusic").join("WebView"));
+    let mut web_context = WebContext::new(data_dir);
+    let _webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_url(url)
-        .with_devtools(true)
+        .with_devtools(cfg!(debug_assertions))
         .with_background_color((244, 236, 225, 255))
         .build(&window)?;
 

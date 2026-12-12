@@ -1381,6 +1381,8 @@ dependencies = [
  "tokio-util",
  "walkdir 3.1.0",
  "webbrowser",
+ "windows",
+ "windows-sys 0.61.2",
  "wry",
 ]
 

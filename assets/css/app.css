@@ -23,7 +23,7 @@ body::before {
   transition: grid-template-columns var(--slow);
 }
 .app.no-now { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0px; }
-.app.no-now .now { opacity: 0; pointer-events: none; transform: translateX(20px); }
+.app.no-now .now { display: none; }
 
 /* ── sidebar ─────────────────────────────────────────────────────────────── */
 .sidebar {
@@ -39,13 +39,8 @@ body::before {
 
 .brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 6px; }
 .brand-mark {
-  width: 38px; height: 38px;
-  border-radius: 12px;
-  display: grid; place-items: center;
-  background: linear-gradient(145deg, var(--accent-2), var(--accent-3));
-  box-shadow: 0 8px 18px -8px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.28);
+  width: 38px; height: 38px; flex: none;
 }
-.brand-mark svg { width: 22px; height: 22px; fill: var(--accent-ink); }
 .brand-text { display: flex; align-items: baseline; gap: 5px; }
 .brand-name {
   font-family: var(--font-display);
@@ -264,6 +259,7 @@ body::before {
   scroll-behavior: smooth;
 }
 .content.no-smooth { scroll-behavior: auto; }
+#rows { overflow-anchor: none; }
 
 .page-head {
   display: flex; align-items: flex-end; gap: 16px;

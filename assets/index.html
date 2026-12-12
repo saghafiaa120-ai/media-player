@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Latte Music</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23a9744f'/%3E%3Cpath d='M11 9v10.2a3.3 3.3 0 1 0 2 3V13l8-2v6.2a3.3 3.3 0 1 0 2 3V7z' fill='%23fff8f0'/%3E%3C/svg%3E">
+<link rel="icon" href="latte-logo.png" type="image/png">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -57,11 +57,7 @@
   <!-- sidebar -->
   <aside class="sidebar">
     <div class="brand">
-      <div class="brand-mark">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M11 9v10.2a3.3 3.3 0 1 0 2 3V13l8-2v6.2a3.3 3.3 0 1 0 2 3V7z"/>
-        </svg>
-      </div>
+      <img class="brand-mark" src="latte-logo.png" width="38" height="38" alt="">
       <div class="brand-text">
         <span class="brand-name">Latte</span>
         <span class="brand-sub">music</span>
@@ -86,8 +82,8 @@
     <div class="side-block">
       <div class="side-head">
         <span>Playlists</span>
-        <button class="icon-btn sm" id="btnNewPlaylist" title="New playlist"><svg class="i"><use href="#i-plus"/></svg></button>
       </div>
+      <button type="button" class="side-row" id="btnNewPlaylist"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New playlist</span></button>
       <div class="side-list" id="playlistList"></div>
     </div>
 

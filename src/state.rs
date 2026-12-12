@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 pub struct ArtCache {
     pub mime: String,
@@ -27,32 +27,52 @@ pub struct ArtCache {
 const THUMB_BUDGET: usize = 8 * 1024 * 1024;
 const FULL_BUDGET: usize = 24 * 1024 * 1024;
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArtSize {
+    Small,
+    Thumb,
+    Preview,
+    Full,
+}
+
+type ArtEntries = HashMap<(String, ArtSize), Option<Arc<ArtCache>>>;
+
 #[derive(Default)]
 struct ArtStore {
     /// `None` means "this track has no artwork" - cached to avoid re-reading.
-    thumbs: HashMap<String, Option<Arc<ArtCache>>>,
-    full: HashMap<String, Option<Arc<ArtCache>>>,
+    thumbs: ArtEntries,
+    full: ArtEntries,
     thumb_bytes: usize,
     full_bytes: usize,
 }
 
 impl ArtStore {
-    fn insert(&mut self, id: String, thumb: bool, value: Option<Arc<ArtCache>>) {
+    fn insert(&mut self, key: (String, ArtSize), value: Option<Arc<ArtCache>>) {
         let size = value.as_ref().map(|a| a.data.len()).unwrap_or(0);
-        if thumb {
-            if self.thumb_bytes + size > THUMB_BUDGET {
+        if matches!(key.1, ArtSize::Small | ArtSize::Thumb) {
+            if size > THUMB_BUDGET {
+                return;
+            }
+            if self.thumb_bytes + size > THUMB_BUDGET || self.thumbs.len() >= 4096 {
                 self.thumbs.clear();
                 self.thumb_bytes = 0;
             }
             self.thumb_bytes += size;
-            self.thumbs.insert(id, value);
+            if let Some(Some(previous)) = self.thumbs.insert(key, value) {
+                self.thumb_bytes -= previous.data.len();
+            }
         } else {
-            if self.full_bytes + size > FULL_BUDGET {
+            if size > FULL_BUDGET {
+                return;
+            }
+            if self.full_bytes + size > FULL_BUDGET || self.full.len() >= 256 {
                 self.full.clear();
                 self.full_bytes = 0;
             }
             self.full_bytes += size;
-            self.full.insert(id, value);
+            if let Some(Some(previous)) = self.full.insert(key, value) {
+                self.full_bytes -= previous.data.len();
+            }
         }
     }
 
@@ -70,6 +90,7 @@ pub struct AppState {
     pub scan: Arc<ScanStatus>,
     pub dirty: AtomicBool,
     pub state_file: PathBuf,
+    state_write: Mutex<()>,
 }
 
 impl AppState {
@@ -82,6 +103,7 @@ impl AppState {
             scan: Arc::new(ScanStatus::default()),
             dirty: AtomicBool::new(false),
             state_file,
+            state_write: Mutex::new(()),
         })
     }
 
@@ -91,15 +113,23 @@ impl AppState {
 
     /// Persist to disk. The JSON is built while holding the read lock and then
     /// written on a blocking thread, so there is no second copy of the library.
-    pub async fn persist(&self) -> Result<()> {
-        let json = {
-            let lib = self.lib.read().await;
-            serde_json::to_string(&*lib)?
-        };
-        let path = self.state_file.clone();
-        tokio::task::spawn_blocking(move || write_state(&path, &json)).await??;
-        self.dirty.store(false, Ordering::Relaxed);
-        Ok(())
+    pub async fn persist(self: &Arc<Self>) -> Result<()> {
+        let state = Arc::clone(self);
+        tokio::task::spawn_blocking(move || {
+            // Serialize snapshots and writes so concurrent edits cannot overwrite
+            // a new playlist with an older snapshot or race on the temporary file.
+            let _write = state.state_write.blocking_lock();
+            state.dirty.swap(false, Ordering::AcqRel);
+            let json = serde_json::to_string(&*state.lib.blocking_read());
+            let result = json
+                .map_err(anyhow::Error::from)
+                .and_then(|json| write_state(&state.state_file, &json));
+            if result.is_err() {
+                state.mark_dirty();
+            }
+            result
+        })
+        .await?
     }
 
     /// Drop every cached image (called after a re-scan).
@@ -109,11 +139,16 @@ impl AppState {
 
     /// Cached artwork lookup. `thumb` asks for the 180 px version.
     /// `None` means "no artwork available".
-    pub async fn art_for(&self, track: &Track, thumb: bool) -> Option<Arc<ArtCache>> {
+    pub async fn art_for(&self, track: &Track, size: ArtSize) -> Option<Arc<ArtCache>> {
+        let key = (track.id.clone(), size);
         {
             let store = self.art.read().await;
-            let map = if thumb { &store.thumbs } else { &store.full };
-            if let Some(hit) = map.get(&track.id) {
+            let map = if matches!(size, ArtSize::Small | ArtSize::Thumb) {
+                &store.thumbs
+            } else {
+                &store.full
+            };
+            if let Some(hit) = map.get(&key) {
                 return hit.clone();
             }
         }
@@ -121,24 +156,21 @@ impl AppState {
         let path = track.path.clone();
         let found = tokio::task::spawn_blocking(move || {
             let (mime, data) = crate::scan::extract_art_by_path(&path)?;
-            if thumb {
-                match crate::scan::make_thumbnail(&data) {
-                    Some(small) => Some(("image/jpeg".to_string(), small)),
-                    None => Some((mime, data)),
-                }
-            } else {
-                Some((mime, data))
-            }
+            let edge = match size {
+                ArtSize::Small => 80,
+                ArtSize::Thumb => 180,
+                ArtSize::Preview => 600,
+                ArtSize::Full => return Some((mime, data)),
+            };
+            let resized = crate::scan::make_thumbnail(&data, edge)?;
+            Some(("image/jpeg".to_string(), resized))
         })
         .await
         .ok()
         .flatten()
         .map(|(mime, data)| Arc::new(ArtCache { mime, data }));
 
-        self.art
-            .write()
-            .await
-            .insert(track.id.clone(), thumb, found.clone());
+        self.art.write().await.insert(key, found.clone());
         found
     }
 }
