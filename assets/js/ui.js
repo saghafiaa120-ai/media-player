@@ -276,7 +276,7 @@ function renderTrackGrid(list) {
               ? `<img src="${api.artUrl(t.id, "thumb")}" loading="lazy" decoding="async" alt="" onerror="this.style.visibility='hidden'">`
               : `<div class="ph">${icon("music")}</div>`
           }
-          <div class="play-fab">${icon("play")}</div>
+          <button type="button" class="play-fab" data-track-control aria-label="Play">${icon("play")}</button>
         </div>
         <div class="card-title">${esc(t.title || t.file_name)}</div>
         <div class="card-sub">${esc(artistOf(t))}</div>
@@ -290,6 +290,7 @@ function renderCards(kind) {
   const list = groups(kind);
   const q = store.query.trim().toLowerCase();
   const filtered = q ? list.filter((g) => g.title.toLowerCase().includes(q)) : list;
+  ui.list = filtered.flatMap((group) => group.ids.map(track).filter(Boolean));
 
   el.page.innerHTML =
     pageHead(
@@ -299,15 +300,15 @@ function renderCards(kind) {
     ) +
     `<div class="cards">${filtered
       .map(
-        (g) => `
-        <div class="card ${kind === "artist" ? "is-round" : ""}" data-group="${esc(g.key)}">
+        (g, i) => `
+        <div class="card ${kind === "artist" ? "is-round" : ""}" data-group="${i}">
           <div class="card-art">
             ${
               g.artId
                 ? `<img src="${api.artUrl(g.artId, "thumb")}" loading="lazy" decoding="async" alt="" onerror="this.style.visibility='hidden'">`
                 : `<div class="ph">${icon(kind === "album" ? "disc" : "mic")}</div>`
             }
-            <div class="play-fab">${icon("play")}</div>
+            <button type="button" class="play-fab" aria-label="Play ${esc(g.title)}">${icon("play")}</button>
           </div>
           <div class="card-title">${esc(g.title)}</div>
           <div class="card-sub">${kind === "album" ? esc(g.subtitle || "Various artists") : `${g.ids.length} song${g.ids.length === 1 ? "" : "s"}`}</div>
@@ -317,7 +318,7 @@ function renderCards(kind) {
 
   el.page.querySelectorAll("[data-group]").forEach((node) => {
     node.addEventListener("click", (e) => {
-      const g = filtered.find((x) => x.key === node.dataset.group);
+      const g = filtered[Number(node.dataset.group)];
       if (!g) return;
       if (e.target.closest(".play-fab")) {
         player.setQueue(g.ids, 0, true);
@@ -382,7 +383,7 @@ function rowHTML(t, i, playingId) {
     ? `<img class="thumb" src="${api.artUrl(t.id, "thumb")}" loading="lazy" decoding="async" alt="" onerror="this.style.visibility='hidden'">`
     : `<div class="thumb-ph">${icon("music")}</div>`;
   return `<div class="row ${t.id === playingId ? "is-playing" : ""}" data-id="${t.id}" data-index="${i}">
-    <div class="c-idx"><span class="idx">${i + 1}</span><button class="row-play" data-play>${icon("play")}</button></div>
+    <div class="c-idx"><span class="idx">${i + 1}</span><button class="row-play" data-play data-track-control aria-label="Play">${icon("play")}</button></div>
     <div class="c-title">
       ${thumb}
       <div class="t-meta">
@@ -414,13 +415,21 @@ function paintRows(reset) {
   for (let i = ui.rendered; i < end; i++) html += rowHTML(ui.list[i], i, playingId);
   holder.insertAdjacentHTML("beforeend", html);
   ui.rendered = end;
+  markPlaying(playingId);
 }
 
 function markPlaying(id) {
-  el.page.querySelectorAll(".row.is-playing").forEach((r) => r.classList.remove("is-playing"));
-  if (!id) return;
-  const row = el.page.querySelector(`.row[data-id="${id}"]`);
-  if (row) row.classList.add("is-playing");
+  el.page.querySelectorAll(".row, [data-grid]").forEach((item) => {
+    const current = item.dataset.id === id;
+    item.classList.toggle("is-playing", current);
+    setPlayIcon(item.querySelector("[data-track-control]"), current && player.playing);
+  });
+}
+
+function setPlayIcon(button, playing) {
+  const action = playing ? "Pause" : "Play";
+  button.querySelector("use").setAttribute("href", playing ? "#i-pause" : "#i-play");
+  button.setAttribute("aria-label", action);
 }
 
 /* ── now playing ─────────────────────────────────────────────────────────── */
@@ -476,13 +485,17 @@ function renderNowPlaying(t) {
 
 function renderTransport() {
   const t = player?.current;
-  const playing = player ? !player.audio.paused : false;
-  el.btnPlay.innerHTML = icon(playing ? "pause" : "play");
+  const playing = !!player?.playing;
+  setPlayIcon(el.btnPlay, playing);
+  el.app.classList.toggle("is-audio-playing", playing);
+  markPlaying(t?.id);
   el.btnShuffle.classList.toggle("is-on", !!player?.shuffle);
   const repeat = player?.repeat || "off";
   el.btnRepeat.innerHTML = icon(repeat === "one" ? "repeat1" : "repeat");
   el.btnRepeat.classList.toggle("is-on", repeat !== "off");
-  el.btnRepeat.title = `Repeat: ${repeat}`;
+  el.btnRepeat.title = "Repeat this song (R)";
+  el.btnRepeat.setAttribute("aria-label", "Repeat this song");
+  el.btnRepeat.setAttribute("aria-pressed", repeat === "one");
   el.btnRate.textContent = `${(player?.rate || 1).toFixed(1)}×`;
   el.btnRate.classList.toggle("is-on", Math.abs((player?.rate || 1) - 1) > 0.001);
 
@@ -511,6 +524,7 @@ function renderVolume() {
 function setTab(tab) {
   ui.tab = tab;
   el.nowTabs.querySelectorAll("button").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === tab));
+  if (tab !== "lyrics") lyrics.load(null);
   if (tab === "queue") renderQueue();
   else if (tab === "lyrics") {
     el.tabBody.innerHTML = "";
@@ -1150,7 +1164,7 @@ function bindEvents() {
     const gridCard = e.target.closest("[data-grid]");
     if (gridCard) {
       const idx = ui.list.findIndex((t) => t.id === gridCard.dataset.id);
-      if (idx >= 0) playFromList(ui.list, idx);
+      toggleTrack(ui.list, idx);
       return;
     }
 
@@ -1158,7 +1172,7 @@ function bindEvents() {
     if (playBtn) {
       const row = playBtn.closest(".row");
       const idx = Number(row.dataset.index);
-      playFromList(ui.list, idx);
+      toggleTrack(ui.list, idx);
       return;
     }
 
@@ -1171,6 +1185,7 @@ function bindEvents() {
   });
 
   el.page.addEventListener("dblclick", (e) => {
+    if (e.target.closest("button, [data-artist], [data-album]")) return;
     const row = e.target.closest(".row");
     if (!row) return;
     playFromList(ui.list, Number(row.dataset.index));
@@ -1262,6 +1277,7 @@ function bindEvents() {
     saveSettings({ theme: next });
     syncThemeButton();
     applyTheme();
+    player.drawVisualizer();
   });
 
   $("#btnShortcuts").addEventListener("click", openShortcuts);
@@ -1317,6 +1333,13 @@ function handleAction(act) {
 function playFromList(list, index) {
   if (!list.length || index < 0) return;
   player.setQueue(list.map((t) => t.id), index, true);
+}
+
+function toggleTrack(list, index) {
+  const selected = list[index];
+  if (!selected) return;
+  if (selected.id === player.current?.id) player.toggle();
+  else playFromList(list, index);
 }
 
 function toggleNowPanel(force) {
@@ -1395,6 +1418,7 @@ function onKeyDown(e) {
 
   if (typing) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === " " && e.target.closest("button, a")) return;
 
   switch (e.key) {
     case " ":
@@ -1514,10 +1538,9 @@ export function startScanWatch() {
 
 export function bindPlayer() {
   player.on("track", (t) => {
+    el.seekBuf.style.width = "0%";
     renderNowPlaying(t);
     renderTransport();
-    if (ui.tab === "lyrics") lyrics.load(t?.id || null);
-    if (ui.tab === "info") renderInfo();
   });
   player.on("playing", () => renderTransport());
   player.on("time", (time) => {

@@ -353,10 +353,13 @@ body::before {
 .row-play {
   position: absolute; inset: 0; display: grid; place-items: center;
   opacity: 0; color: var(--accent);
+  transition: opacity var(--fast), transform var(--fast);
 }
 .row-play .i { width: 16px; height: 16px; }
-.row:hover .c-idx .idx { opacity: 0; }
-.row:hover .row-play { opacity: 1; }
+.c-idx .idx { transition: opacity var(--fast); }
+.row:is(:hover, :focus-within, .is-playing) .c-idx .idx { opacity: 0; }
+.row:is(:hover, :focus-within, .is-playing) .row-play { opacity: 1; }
+.row-play:active { transform: scale(.85); }
 
 .c-title { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .thumb {
@@ -429,12 +432,13 @@ body::before {
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 10px 20px -8px rgba(0,0,0,.5);
-  opacity: 0; transform: translateY(6px) scale(.9);
-  transition: all var(--slow);
+  opacity: .84; transform: scale(.92);
+  transition: opacity var(--fast), transform var(--slow), box-shadow var(--slow);
 }
 .card-art .play-fab .i { width: 17px; height: 17px; }
 .card:hover .card-art { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
-.card:hover .play-fab { opacity: 1; transform: none; }
+.card:is(:hover, :focus-within, .is-playing) .play-fab { opacity: 1; transform: none; }
+.card .play-fab:active { transform: scale(.86); }
 .card-title {
   margin-top: 10px; font-size: 13px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -522,8 +526,11 @@ body::before {
 .viz {
   width: 100%; height: 54px; display: block;
   border-radius: 10px;
-  opacity: .9;
+  color: var(--accent);
+  opacity: .65;
+  transition: opacity var(--slow);
 }
+.is-audio-playing .viz { opacity: 1; }
 .viz.is-off { display: none; }
 
 .tabs {
@@ -630,8 +637,31 @@ body::before {
   transition: transform var(--fast), filter var(--fast);
 }
 .play-btn .i { width: 19px; height: 19px; }
+.is-audio-playing .play-btn .i,
+.is-playing [data-track-control][aria-label="Pause"] .i {
+  animation: play-icon-in 220ms var(--ease);
+}
+@keyframes play-icon-in {
+  from { opacity: .4; transform: scale(.68); }
+  to { opacity: 1; transform: scale(1); }
+}
 .play-btn:hover { transform: scale(1.06); filter: brightness(1.05); }
 .play-btn:active { transform: scale(.97); }
+
+@media (hover: none) {
+  .row .c-idx .idx { opacity: 0; }
+  .row .row-play { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-play, .c-idx .idx, .card-art, .card-art .play-fab, .play-btn, .viz {
+    transition: none;
+  }
+  .is-audio-playing .play-btn .i,
+  .is-playing [data-track-control][aria-label="Pause"] .i {
+    animation: none;
+  }
+}
 
 .seek-row { display: flex; align-items: center; gap: 9px; width: 100%; }
 .time {

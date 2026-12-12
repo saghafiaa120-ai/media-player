@@ -52,8 +52,8 @@ export function hydrate(raw) {
 
 export const track = (id) => store.byId.get(id);
 export const isFavorite = (id) => store.favorites.has(id);
-export const artistOf = (t) => t.artist || t.album_artist || "Unknown artist";
-export const albumOf = (t) => t.album || "Unknown album";
+export const artistOf = (t) => t.artist?.trim() || t.album_artist?.trim() || "Unknown artist";
+export const albumOf = (t) => t.album?.trim() || "Unknown album";
 
 export function fmtTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
@@ -174,7 +174,7 @@ export function groups(kind) {
   const map = new Map();
   for (const t of store.tracks) {
     const title = kind === "album" ? albumOf(t) : artistOf(t);
-    const sub = kind === "album" ? t.album_artist || artistOf(t) : "";
+    const sub = kind === "album" ? t.album_artist?.trim() || artistOf(t) : "";
     const key = `${title.toLowerCase()}\u0000${sub.toLowerCase()}`;
     let g = map.get(key);
     if (!g) {

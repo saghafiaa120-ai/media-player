@@ -53,15 +53,18 @@ export class LyricsView {
   async load(trackId) {
     if (this.trackId === trackId) return;
     this.trackId = trackId;
+    const request = this.request = Symbol();
     this.reset();
     if (!trackId) return;
 
     this.root.innerHTML = `<div class="lyrics-empty">Looking for lyrics…</div>`;
     try {
       const text = await api.lyrics(trackId);
-      this.set(text);
+      if (this.request === request) this.set(text);
     } catch {
-      this.root.innerHTML = `<div class="lyrics-empty">No lyrics found.<br>Drop a <code>.lrc</code> file next to the song.</div>`;
+      if (this.request === request) {
+        this.root.innerHTML = `<div class="lyrics-empty">No lyrics found.<br>Drop a <code>.lrc</code> file next to the song.</div>`;
+      }
     }
   }
 

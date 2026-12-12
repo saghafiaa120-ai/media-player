@@ -4,7 +4,7 @@
  */
 
 import { api } from "./api.js";
-import { saveSettings, store, track } from "./store.js";
+import { saveSettings, track } from "./store.js";
 
 export const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -21,13 +21,11 @@ export const EQ_PRESETS = {
   night: [-3, -2, 0, 2, 3, 3, 2, 0, -2, -3],
 };
 
-export const REPEAT_ORDER = ["off", "all", "one"];
-
 export class Player {
   constructor(audio, canvas) {
     this.audio = audio;
     this.canvas = canvas;
-    this.queue = [];
+    this.entries = [];
     this.index = -1;
     this.baseOrder = [];
     this.shuffle = false;
@@ -41,6 +39,7 @@ export class Player {
     this._listeners = new Map();
     this._raf = 0;
     this._data = null;
+    this._levels = new Float32Array(40);
 
     this.audio.preload = "auto";
     this.audio.addEventListener("ended", () => this._onEnded());
@@ -51,7 +50,18 @@ export class Player {
     this.audio.addEventListener("pause", () => this.emit("playing", false));
     this.audio.addEventListener("loadedmetadata", () => this.emit("meta"));
 
-    this._startVisualizer();
+    if (canvas) {
+      this._motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      this._onMotionChange = () => this.drawVisualizer();
+      this._motion.addEventListener("change", this._onMotionChange);
+      this._resize = new ResizeObserver(() => this.drawVisualizer());
+      this._resize.observe(canvas);
+      this.on("playing", () => this.drawVisualizer());
+      this.on("track", () => {
+        this._levels.fill(0);
+        this.drawVisualizer();
+      });
+    }
   }
 
   /* ── events ───────────────────────────────────────────────────────────── */
@@ -65,17 +75,26 @@ export class Player {
   }
 
   /* ── queue ────────────────────────────────────────────────────────────── */
+  get queue() {
+    return this.entries.map((entry) => entry.id);
+  }
+
   get current() {
-    return track(this.queue[this.index]) || null;
+    return track(this.entries[this.index]?.id) || null;
+  }
+
+  get playing() {
+    return !this.audio.paused && !this.audio.ended;
   }
 
   setQueue(ids, startIndex = 0, autoplay = true) {
-    const clean = ids.filter((id) => track(id));
+    const start = ids.slice(0, Math.max(0, startIndex)).filter((id) => track(id)).length;
+    const clean = ids.filter((id) => track(id)).map((id) => ({ id }));
     if (!clean.length) return;
     this.baseOrder = [...clean];
-    this.queue = this.shuffle ? this._shuffledFrom(clean, startIndex) : clean;
-    this.index = this.shuffle ? 0 : Math.min(startIndex, clean.length - 1);
-    this.playAt(this.index, autoplay);
+    const index = Math.min(start, clean.length - 1);
+    this.entries = this.shuffle ? this._shuffledFrom(clean, index) : clean;
+    this.playAt(this.shuffle ? 0 : index, autoplay);
   }
 
   _shuffledFrom(ids, startIndex) {
@@ -89,10 +108,9 @@ export class Player {
   }
 
   playAt(i, autoplay = true) {
-    if (i < 0 || i >= this.queue.length) return;
-    this.index = i;
-    const t = this.current;
+    const t = track(this.entries[i]?.id);
     if (!t) return;
+    this.index = i;
 
     this.audio.src = api.streamUrl(t.id);
     this.audio.load();
@@ -106,69 +124,56 @@ export class Player {
   async _play() {
     this._ensureGraph();
     if (this.ctx?.state === "suspended") {
-      try {
-        await this.ctx.resume();
-      } catch {}
+      this.ctx.resume().catch(() => {});
     }
     try {
       await this.audio.play();
-    } catch {
-      this.emit("playing", false);
+    } catch (error) {
+      if (error.name === "NotAllowedError" && this.audio.paused) {
+        this.emit("playing", false);
+      }
     }
   }
 
   toggle() {
-    if (!this.queue.length) return;
-    if (this.audio.paused) this._play();
+    if (!this.current) return;
+    if (!this.playing) this._play();
     else this.audio.pause();
   }
 
   play() {
-    if (this.queue.length) this._play();
+    if (this.current) this._play();
   }
   pause() {
     this.audio.pause();
   }
 
   next(auto = false) {
-    if (!this.queue.length) return;
+    if (!this.entries.length) return;
     let i = this.index + 1;
-    if (i >= this.queue.length) {
-      if (this.repeat === "all") i = 0;
-      else {
-        if (auto) {
-          this.audio.pause();
-          this.audio.currentTime = 0;
-          this.emit("playing", false);
-        }
-        return;
-      }
+    while (i < this.entries.length && !track(this.entries[i].id)) i++;
+    if (i < this.entries.length) this.playAt(i);
+    else if (auto) {
+      this.audio.currentTime = 0;
+      this.emit("playing", false);
     }
-    this.playAt(i);
   }
 
   prev() {
-    if (!this.queue.length) return;
+    if (!this.entries.length) return;
     if (this.audio.currentTime > 3) {
       this.audio.currentTime = 0;
       return;
     }
-    let i = this.index - 1;
-    if (i < 0) i = this.repeat === "all" ? this.queue.length - 1 : 0;
-    this.playAt(i);
+    this.playAt(Math.max(0, this.index - 1));
   }
 
   _onEnded() {
-    if (this.repeat === "one") {
-      this.audio.currentTime = 0;
-      this._play();
-      return;
-    }
-    this.next(true);
+    if (!this.audio.loop) this.next(true);
   }
 
   seekTo(seconds) {
-    if (!Number.isFinite(this.audio.duration)) return;
+    if (!Number.isFinite(seconds) || !Number.isFinite(this.audio.duration)) return;
     this.audio.currentTime = Math.max(0, Math.min(seconds, this.audio.duration));
     this.emit("time", this.audio.currentTime);
   }
@@ -176,57 +181,56 @@ export class Player {
   /* ── queue editing ────────────────────────────────────────────────────── */
   addToQueue(id, next = false) {
     if (!track(id)) return;
-    if (!this.queue.length) {
+    if (!this.entries.length) {
       this.setQueue([id], 0, false);
       return;
     }
-    const at = next ? this.index + 1 : this.queue.length;
-    this.queue.splice(at, 0, id);
-    if (next) this.baseOrder.splice(this.index + 1, 0, id);
+    const entry = { id };
+    const at = next ? this.index + 1 : this.entries.length;
+    const baseAt = next ? this.baseOrder.indexOf(this.entries[this.index]) + 1 : this.baseOrder.length;
+    this.entries.splice(at, 0, entry);
+    this.baseOrder.splice(baseAt, 0, entry);
     this.emit("queue");
   }
 
   removeFromQueue(pos) {
-    if (pos < 0 || pos >= this.queue.length) return;
+    const entry = this.entries[pos];
+    if (!entry) return;
+    this.entries.splice(pos, 1);
+    this.baseOrder.splice(this.baseOrder.indexOf(entry), 1);
     if (pos === this.index) {
-      this.queue.splice(pos, 1);
-      if (!this.queue.length) {
-        this.audio.pause();
-        this.audio.removeAttribute("src");
-        this.index = -1;
-        this.emit("track", null);
-        this.emit("queue");
-        return;
-      }
-      this.playAt(Math.min(pos, this.queue.length - 1));
+      if (this.entries.length) this.playAt(Math.min(pos, this.entries.length - 1), this.playing);
+      else this.clearQueue(false);
       return;
     }
-    this.queue.splice(pos, 1);
     if (pos < this.index) this.index--;
     this.emit("queue");
   }
 
   clearQueue(keepCurrent = true) {
     if (keepCurrent && this.current) {
-      const cur = this.queue[this.index];
-      this.queue = [cur];
+      this.entries = [this.entries[this.index]];
       this.index = 0;
     } else {
-      this.queue = [];
+      this.entries = [];
       this.index = -1;
       this.audio.pause();
       this.audio.removeAttribute("src");
+      this.audio.load();
+      if (navigator.mediaSession) navigator.mediaSession.metadata = null;
+      saveSettings({ last_track: null, last_position: 0 });
       this.emit("track", null);
     }
-    this.baseOrder = [...this.queue];
+    this.baseOrder = [...this.entries];
     this.emit("queue");
   }
 
   moveInQueue(from, to) {
     if (from === to || from < 0 || to < 0) return;
-    if (from >= this.queue.length || to >= this.queue.length) return;
-    const [item] = this.queue.splice(from, 1);
-    this.queue.splice(to, 0, item);
+    if (from >= this.entries.length || to >= this.entries.length) return;
+    const [item] = this.entries.splice(from, 1);
+    this.entries.splice(to, 0, item);
+    if (!this.shuffle) this.baseOrder = [...this.entries];
     if (from === this.index) this.index = to;
     else if (from < this.index && to >= this.index) this.index--;
     else if (from > this.index && to <= this.index) this.index++;
@@ -235,27 +239,26 @@ export class Player {
 
   /* ── modes ────────────────────────────────────────────────────────────── */
   setShuffle(on) {
-    this.shuffle = on;
-    const cur = this.queue[this.index];
-    if (on) {
-      const startIdx = this.queue.indexOf(cur);
-      this.queue = this._shuffledFrom(this.queue, Math.max(0, startIdx));
-      this.index = 0;
-    } else if (this.baseOrder.length) {
-      this.queue = [...this.baseOrder];
-      this.index = Math.max(0, this.queue.indexOf(cur));
+    if (on !== this.shuffle && this.entries.length) {
+      const current = this.entries[this.index];
+      this.entries = on ? this._shuffledFrom(this.entries, this.index) : [...this.baseOrder];
+      this.index = this.entries.indexOf(current);
     }
+    this.shuffle = on;
     saveSettings({ shuffle: on });
     this.emit("queue");
     this.emit("modes");
   }
 
-  cycleRepeat() {
-    const next = REPEAT_ORDER[(REPEAT_ORDER.indexOf(this.repeat) + 1) % REPEAT_ORDER.length];
-    this.repeat = next;
-    saveSettings({ repeat: next });
+  setRepeat(enabled, { persist = true } = {}) {
+    this.repeat = enabled ? "one" : "off";
+    this.audio.loop = enabled;
+    if (persist) saveSettings({ repeat: this.repeat });
     this.emit("modes");
-    return next;
+  }
+
+  cycleRepeat() {
+    this.setRepeat(this.repeat !== "one");
   }
 
   setRate(rate) {
@@ -313,8 +316,8 @@ export class Player {
       });
 
       this.analyser = this.ctx.createAnalyser();
-      this.analyser.fftSize = 128;
-      this.analyser.smoothingTimeConstant = 0.82;
+      this.analyser.fftSize = 512;
+      this.analyser.smoothingTimeConstant = 0.68;
       node.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
       this._data = new Uint8Array(this.analyser.frequencyBinCount);
@@ -353,73 +356,66 @@ export class Player {
   }
 
   /* ── visualizer ───────────────────────────────────────────────────────── */
-  _startVisualizer() {
-    const draw = () => {
-      this._raf = requestAnimationFrame(draw);
+  drawVisualizer() {
+    if (!this.canvas || this._raf) return;
+    this._raf = requestAnimationFrame(() => {
+      this._raf = 0;
       const canvas = this.canvas;
-      if (!canvas || !canvas.offsetParent) return;
-      const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (!w || !h) return;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
+
       const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.round(w * dpr);
+      const height = Math.round(h * dpr);
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = getComputedStyle(canvas).color;
 
-      const accent = getComputedStyle(document.documentElement)
-        .getPropertyValue("--accent")
-        .trim() || "#a9744f";
-
-      // Idle: a soft sine line. Playing: real spectrum bars.
-      if (!this.analyser || this.audio.paused) {
-        ctx.beginPath();
-        for (let x = 0; x <= w; x += 4) {
-          const y = h * 0.55 + Math.sin(x / 44 + performance.now() / 750) * h * 0.09;
-          if (x === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.3;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-        return;
-      }
-
-      this.analyser.getByteFrequencyData(this._data);
-      const bins = this._data.length;
-      const count = 40;
-      const gap = 2;
-      const barW = Math.max(1.5, (w - gap * (count - 1)) / count);
-
-      ctx.fillStyle = accent;
+      const live = this.playing && this.analyser && !this._motion.matches;
+      if (live) this.analyser.getByteFrequencyData(this._data);
+      const count = this._levels.length;
+      const stride = w / count;
+      const barW = stride * 0.72;
+      let settling = false;
       for (let i = 0; i < count; i++) {
-        const from = Math.floor((i / count) * bins * 0.75);
-        const to = Math.max(from + 1, Math.floor(((i + 1) / count) * bins * 0.75));
-        let sum = 0;
-        for (let j = from; j < to; j++) sum += this._data[j] || 0;
-        const level = sum / (to - from) / 255;
-        const barH = Math.max(2, level * h * 0.95);
-        const x = i * (barW + gap);
-        const y = h - barH;
-        ctx.globalAlpha = 0.35 + level * 0.6;
-        const r = Math.min(barW / 2, 3);
+        let target = 0;
+        if (live) {
+          const from = Math.floor(i * this._data.length * 0.7 / count);
+          const to = Math.floor((i + 1) * this._data.length * 0.7 / count);
+          for (let j = from; j < to; j++) target = Math.max(target, this._data[j] / 255);
+        }
+
+        const level = this._levels[i];
+        const easing = target > level ? 0.35 : 0.13;
+        const next = this._motion.matches || Math.abs(target - level) < 0.005
+          ? target
+          : level + (target - level) * easing;
+        this._levels[i] = next;
+        settling ||= next > 0;
+
+        const barH = 2 + next * (h - 2);
+        const x = i * stride + (stride - barW) / 2;
+        ctx.globalAlpha = 0.3 + next * 0.6;
         ctx.beginPath();
-        ctx.roundRect?.(x, y, barW, barH, r);
-        if (!ctx.roundRect) ctx.rect(x, y, barW, barH);
+        if (ctx.roundRect) ctx.roundRect(x, h - barH, barW, barH, barW / 2);
+        else ctx.rect(x, h - barH, barW, barH);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
-    };
-    draw();
+      if (live || settling) this.drawVisualizer();
+    });
   }
 
   destroy() {
     cancelAnimationFrame(this._raf);
+    this._resize?.disconnect();
+    this._motion?.removeEventListener("change", this._onMotionChange);
   }
 
   /* ── media session ────────────────────────────────────────────────────── */

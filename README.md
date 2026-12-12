@@ -24,7 +24,7 @@
 - **Reads real tags** — `lofty` extracts title, artist, album, album artist, genre, year, track/disc number, duration, bitrate, sample rate, bit depth, channels and embedded cover art.
 - **Wide format support** — MP3, FLAC, M4A/ALAC, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSF and more.
 - **Library views** — songs, albums, artists, favorites, playlists, plus grid/list modes and instant search.
-- **Full transport** — play/pause, next/prev, seek, volume, mute, shuffle, repeat (off/all/one), playback speed (0.5×–2×).
+- **Full transport** — play/pause, next/prev, seek, volume, mute, shuffle, repeat the current song, playback speed (0.5×–2×).
 - **Queue** — play next, add to queue, remove, clear, jump to any item.
 - **Playlists** — create, rename, delete, add/remove tracks; stored as JSON.
 - **10-band equalizer** — Web Audio biquad filters with presets (flat, warm, bass, vocal, rock, pop, jazz, electronic, classical, night).
@@ -55,8 +55,8 @@ cargo --version
 ### ۲) اجرا در حالت توسعه
 
 ```bash
-git clone https://github.com/your-name/latte-music.git
-cd latte-music
+git clone https://github.com/saghafiaa120-ai/media-player.git
+cd media-player
 cargo run --release
 ```
 

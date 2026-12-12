@@ -32,7 +32,7 @@ async function boot() {
   player.gains = Array.isArray(store.settings.eq_gains) && store.settings.eq_gains.length === 10
     ? [...store.settings.eq_gains]
     : new Array(10).fill(0);
-  player.repeat = store.settings.repeat || "off";
+  player.setRepeat(["one", "all"].includes(store.settings.repeat), { persist: false });
   player.shuffle = !!store.settings.shuffle;
   player.rate = store.settings.rate || 1;
 
@@ -52,6 +52,7 @@ async function boot() {
     const index = Math.max(0, ids.indexOf(lastId));
     player.setQueue(ids, index, false);
     const restore = () => {
+      if (player.current?.id !== lastId) return;
       if (resumeAt > 0 && resumeAt < (audio.duration || Infinity) - 2) {
         audio.currentTime = resumeAt;
       }
@@ -70,7 +71,7 @@ async function boot() {
     }
   }, 10000);
   audio.addEventListener("pause", () => {
-    saveSettings({ last_position: audio.currentTime });
+    if (player.current) saveSettings({ last_position: audio.currentTime });
   });
 
   // clicking anywhere unlocks the AudioContext for the equalizer
