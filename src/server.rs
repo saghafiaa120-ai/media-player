@@ -60,6 +60,7 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/api/scan/status", get(api::scan_status))
         .route("/api/folders", post(api::add_folder))
         .route("/api/folders", delete(api::remove_folder))
+        .route("/api/folders/pick", post(api::pick_folder))
         .route("/api/favorite", post(api::set_favorite))
         .route("/api/stream/{id}", get(api::stream_track))
         .route("/api/art/{id}", get(api::track_art))

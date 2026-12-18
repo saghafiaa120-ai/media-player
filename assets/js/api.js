@@ -34,6 +34,7 @@ export const api = {
   scanStatus: () => get("/api/scan/status"),
 
   addFolder: (path) => post("/api/folders", { path }),
+  pickFolder: () => post("/api/folders/pick"),
   removeFolder: (path) => del("/api/folders", { path }),
 
   favorite: (id, value) => post("/api/favorite", { id, value }),

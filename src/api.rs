@@ -123,6 +123,19 @@ pub struct FolderReq {
     pub path: String,
 }
 
+pub async fn pick_folder(Json(_request): Json<serde_json::Value>) -> Response {
+    #[cfg(windows)]
+    {
+        match tokio::task::spawn_blocking(crate::folder_picker::pick).await {
+            Ok(Ok(path)) => Json(serde_json::json!({ "path": path })).into_response(),
+            Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+            Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+        }
+    }
+    #[cfg(not(windows))]
+    Json(serde_json::json!({})).into_response()
+}
+
 pub async fn add_folder(State(st): App, Json(req): Json<FolderReq>) -> Response {
     let raw = req.path.trim().trim_matches('"').to_string();
     if raw.is_empty() {

@@ -32,12 +32,11 @@ default = []
 # Native desktop window (WebView2). Build with:
 #   cargo run --release --features desktop -- --app
 desktop = ["dep:wry", "dep:tao"]
-native-preview = ["dep:windows", "dep:windows-sys"]
+native-preview = ["windows/Win32_Media_MediaFoundation", "dep:windows-sys"]
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62.2"
-optional = true
-features = ["Win32_Media_MediaFoundation", "Win32_System_Com"]
+features = ["Win32_System_Com", "Win32_UI_Shell"]
 
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61.2"

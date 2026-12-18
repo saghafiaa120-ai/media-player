@@ -797,7 +797,33 @@ function toast(message) {
 
 /* ── folder browser ──────────────────────────────────────────────────────── */
 
-async function openFolderBrowser() {
+let choosingFolder = false;
+
+async function addMusicFolder(path) {
+  const result = await api.addFolder(path);
+  if (result === "already added") {
+    toast("This folder is already in your library");
+    return;
+  }
+  toast("Folder added — scanning…");
+  startScanWatch();
+}
+
+async function chooseMusicFolder() {
+  if (choosingFolder) return;
+  choosingFolder = true;
+  try {
+    const { path } = await api.pickFolder();
+    if (path === undefined) openFolderBrowser();
+    else if (path !== null) await addMusicFolder(path);
+  } catch (err) {
+    toast(`Could not add folder: ${err.message}`);
+  } finally {
+    choosingFolder = false;
+  }
+}
+
+function openFolderBrowser() {
   const body = document.createElement("div");
   body.innerHTML = `
     <div class="fs-drives"></div>
@@ -818,11 +844,15 @@ async function openFolderBrowser() {
   const listEl = body.querySelector(".fs-list");
 
   let current = "";
+  let navigation = 0;
 
   async function go(path) {
+    const request = ++navigation;
+    pick.disabled = true;
     listEl.innerHTML = `<div class="side-empty">Loading…</div>`;
     try {
       const listing = await api.fs(path);
+      if (request !== navigation) return;
       current = listing.path || "";
       pathEl.textContent = current || "This PC";
       pick.disabled = !current;
@@ -832,12 +862,12 @@ async function openFolderBrowser() {
         .join("");
 
       const up = current
-        ? `<div class="fs-row" data-up="1">${icon("chevron-left")}<span>..</span></div>`
+        ? `<button type="button" class="fs-row" data-up>${icon("chevron-left")}<span>Up one level</span></button>`
         : "";
       const rows = listing.entries
         .map(
           (e) =>
-            `<div class="fs-row" data-dir="${esc(e.path)}">${icon("folder")}<span>${esc(e.name)}</span></div>`,
+            `<button type="button" class="fs-row" data-dir="${esc(e.path)}">${icon("folder")}<span>${esc(e.name)}</span></button>`,
         )
         .join("");
       listEl.innerHTML = up + rows || `<div class="side-empty">No sub-folders</div>`;
@@ -848,16 +878,11 @@ async function openFolderBrowser() {
       listEl.querySelectorAll("[data-dir]").forEach((r) =>
         r.addEventListener("click", () => go(r.dataset.dir)),
       );
-      const upRow = listEl.querySelector("[data-up]");
-      if (upRow) {
-        upRow.addEventListener("click", () => {
-          const parts = current.split(/[\\/]/).filter(Boolean);
-          parts.pop();
-          go(parts.length ? parts.join("\\") + "\\" : "");
-        });
-      }
+      listEl.querySelector("[data-up]")?.addEventListener("click", () => go(listing.parent ?? ""));
     } catch {
-      listEl.innerHTML = `<div class="side-empty">Cannot read this folder.</div>`;
+      if (request === navigation) {
+        listEl.innerHTML = `<div class="side-empty">Cannot read this folder.</div>`;
+      }
     }
   }
 
@@ -866,9 +891,7 @@ async function openFolderBrowser() {
     if (!current) return;
     m.close();
     try {
-      await api.addFolder(current);
-      toast("Folder added — scanning…");
-      startScanWatch();
+      await addMusicFolder(current);
     } catch (err) {
       toast(`Could not add folder: ${err.message}`);
     }
@@ -1093,7 +1116,7 @@ function bindEvents() {
     }
   });
 
-  $("#btnAddFolder").addEventListener("click", openFolderBrowser);
+  $("#btnAddFolder").addEventListener("click", chooseMusicFolder);
 
   /* search / sort / view mode */
   let searchTimer = null;
@@ -1312,7 +1335,7 @@ function bindEvents() {
 
 function handleAction(act) {
   if (act === "add-folder") {
-    openFolderBrowser();
+    chooseMusicFolder();
   } else if (act === "play-all") {
     if (!ui.list.length) return;
     player.setQueue(ui.list.map((t) => t.id), 0, true);

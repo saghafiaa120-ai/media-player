@@ -19,6 +19,8 @@
 
 mod api;
 mod config;
+#[cfg(windows)]
+mod folder_picker;
 mod model;
 mod scan;
 mod server;
