@@ -680,7 +680,10 @@ function trackMenu(t) {
   ];
 }
 
-function modal({ title, body, footer, width }) {
+let closeModal;
+
+function modal({ title, body, footer, width, onClose }) {
+  closeModal?.();
   el.modalRoot.hidden = false;
   el.modalRoot.innerHTML = "";
   const card = document.createElement("div");
@@ -692,6 +695,7 @@ function modal({ title, body, footer, width }) {
   head.innerHTML = `<h3>${esc(title)}</h3>`;
   const closeBtn = document.createElement("button");
   closeBtn.className = "icon-btn sm";
+  closeBtn.setAttribute("aria-label", "Close dialog");
   closeBtn.innerHTML = icon("x");
   head.appendChild(closeBtn);
 
@@ -709,12 +713,16 @@ function modal({ title, body, footer, width }) {
   }
   el.modalRoot.appendChild(card);
 
-  function close() {
+  function close(value) {
+    if (closeModal !== close) return;
+    closeModal = null;
     el.modalRoot.hidden = true;
     el.modalRoot.innerHTML = "";
     el.modalRoot.onclick = null;
+    onClose?.(value);
   }
-  closeBtn.onclick = close;
+  closeModal = close;
+  closeBtn.onclick = () => close();
   el.modalRoot.onclick = (e) => {
     if (e.target === el.modalRoot) close();
   };
@@ -745,18 +753,15 @@ function promptDialog({ title, label = "", value = "", placeholder = "", confirm
     ok.className = "btn accent";
     ok.textContent = confirmText;
 
-    const m = modal({ title, body: wrap, footer: [cancel, ok], width: "400px" });
-    setTimeout(() => input.focus(), 30);
-
-    const done = (v) => {
-      m.close();
-      resolve(v);
-    };
-    cancel.onclick = () => done(null);
-    ok.onclick = () => done(input.value.trim());
+    const m = modal({
+      title, body: wrap, footer: [cancel, ok], width: "400px",
+      onClose: (value) => resolve(value ?? null),
+    });
+    input.focus();
+    cancel.onclick = () => m.close();
+    ok.onclick = () => m.close(input.value.trim());
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") done(input.value.trim());
-      if (e.key === "Escape") done(null);
+      if (e.key === "Enter") m.close(input.value.trim());
     });
   });
 }
@@ -772,15 +777,12 @@ function confirmDialog({ title, message, confirmText = "Delete", danger = true }
     ok.className = "btn accent";
     if (danger) ok.style.background = "var(--danger)";
     ok.textContent = confirmText;
-    const m = modal({ title, body: p, footer: [cancel, ok], width: "400px" });
-    cancel.onclick = () => {
-      m.close();
-      resolve(false);
-    };
-    ok.onclick = () => {
-      m.close();
-      resolve(true);
-    };
+    const m = modal({
+      title, body: p, footer: [cancel, ok], width: "400px",
+      onClose: (value) => resolve(value ?? false),
+    });
+    cancel.onclick = () => m.close();
+    ok.onclick = () => m.close(true);
   });
 }
 
@@ -1117,6 +1119,7 @@ function bindEvents() {
   });
 
   $("#btnAddFolder").addEventListener("click", chooseMusicFolder);
+  $("#btnAddFolderCompact").addEventListener("click", chooseMusicFolder);
 
   /* search / sort / view mode */
   let searchTimer = null;
@@ -1386,8 +1389,12 @@ function toggleTrack(list, index) {
 }
 
 function toggleNowPanel(force) {
-  const hidden = typeof force === "boolean" ? !force : !el.app.classList.contains("no-now");
-  el.app.classList.toggle("no-now", hidden);
+  if (window.matchMedia("(max-width: 1080px)").matches) {
+    el.app.classList.toggle("show-compact-now", force ?? !el.app.classList.contains("show-compact-now"));
+  } else {
+    const hidden = force === undefined ? !el.app.classList.contains("no-now") : !force;
+    el.app.classList.toggle("no-now", hidden);
+  }
   renderNowPlaying(player.current);
 }
 
@@ -1451,10 +1458,7 @@ function onKeyDown(e) {
 
   if (e.key === "Escape") {
     closeCtx();
-    if (!el.modalRoot.hidden) {
-      el.modalRoot.hidden = true;
-      el.modalRoot.innerHTML = "";
-    }
+    closeModal?.();
     el.eqPanel.hidden = true;
     if (typing) e.target.blur();
     return;
