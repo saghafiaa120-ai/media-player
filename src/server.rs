@@ -111,15 +111,7 @@ pub async fn start(args: Args) -> anyhow::Result<String> {
         for f in &args.folders {
             let path = std::path::Path::new(f);
             if path.is_dir() {
-                let normalized = path
-                    .canonicalize()
-                    .unwrap_or_else(|_| path.to_path_buf())
-                    .to_string_lossy()
-                    .to_string();
-                let normalized = normalized
-                    .strip_prefix(r"\\?\")
-                    .unwrap_or(&normalized)
-                    .to_string();
+                let normalized = crate::config::normalize_folder(path);
                 if !lib
                     .folders
                     .iter()

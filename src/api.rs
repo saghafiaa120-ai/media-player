@@ -66,45 +66,53 @@ pub fn spawn_scan(st: Arc<AppState>) {
     st.scan.begin();
 
     tokio::spawn(async move {
-        let (folders, existing) = {
-            let lib = st.lib.read().await;
-            let map: HashMap<String, Track> = lib
-                .tracks
-                .iter()
-                .map(|t| (t.id.clone(), t.clone()))
-                .collect();
-            (lib.folders.clone(), map)
-        };
+        loop {
+            let (folders, existing) = {
+                let lib = st.lib.read().await;
+                let map: HashMap<String, Track> = lib
+                    .tracks
+                    .iter()
+                    .map(|t| (t.id.clone(), t.clone()))
+                    .collect();
+                (lib.folders.clone(), map)
+            };
 
-        let status = st.scan.clone();
-        let result = tokio::task::spawn_blocking(move || {
-            crate::scan::scan_folders(&folders, &existing, &status)
-        })
-        .await;
+            let status = st.scan.clone();
+            let scan_folders = folders.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                crate::scan::scan_folders(&scan_folders, &existing, &status)
+            })
+            .await;
 
-        match result {
-            Ok(tracks) => {
-                let mut lib = st.lib.write().await;
-                lib.tracks = tracks;
-                lib.reindex();
-                let valid: std::collections::HashSet<String> =
-                    lib.tracks.iter().map(|t| t.id.clone()).collect();
-                lib.favorites.retain(|id| valid.contains(id));
-                for pl in &mut lib.playlists {
-                    pl.tracks.retain(|id| valid.contains(id));
-                }
-                drop(lib);
-                // Files may have gained/lost artwork since the last scan.
-                st.clear_art().await;
-                st.mark_dirty();
+            let mut lib = st.lib.write().await;
+            if lib.folders != folders {
+                st.scan.begin();
+                continue;
             }
-            Err(err) => {
-                if let Ok(mut slot) = st.scan.error.lock() {
-                    *slot = Some(err.to_string());
+
+            match result {
+                Ok(tracks) => {
+                    lib.tracks = tracks;
+                    lib.reindex();
+                    let valid: std::collections::HashSet<String> =
+                        lib.tracks.iter().map(|t| t.id.clone()).collect();
+                    lib.favorites.retain(|id| valid.contains(id));
+                    for pl in &mut lib.playlists {
+                        pl.tracks.retain(|id| valid.contains(id));
+                    }
+                    st.clear_art().await;
+                    st.mark_dirty();
+                }
+                Err(err) => {
+                    if let Ok(mut slot) = st.scan.error.lock() {
+                        *slot = Some(err.to_string());
+                    }
                 }
             }
+            // Folder edits acquire this same lock before they can request another scan.
+            st.scan.finish();
+            break;
         }
-        st.scan.finish();
         let _ = st.persist().await;
     });
 }
@@ -128,7 +136,9 @@ pub async fn pick_folder(Json(_request): Json<serde_json::Value>) -> Response {
     {
         match tokio::task::spawn_blocking(crate::folder_picker::pick).await {
             Ok(Ok(path)) => Json(serde_json::json!({ "path": path })).into_response(),
-            Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
+            Ok(Err(error)) => {
+                (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response()
+            }
             Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()).into_response(),
         }
     }
@@ -145,12 +155,7 @@ pub async fn add_folder(State(st): App, Json(req): Json<FolderReq>) -> Response 
     if !path.is_dir() {
         return (StatusCode::BAD_REQUEST, "not a directory").into_response();
     }
-    let normalized = path
-        .canonicalize()
-        .map(|p| strip_extended(&p))
-        .unwrap_or_else(|_| path.to_path_buf())
-        .to_string_lossy()
-        .to_string();
+    let normalized = crate::config::normalize_folder(path);
 
     {
         let mut lib = st.lib.write().await;
@@ -191,15 +196,6 @@ pub async fn remove_folder(State(st): App, Json(req): Json<FolderReq>) -> Status
     st.mark_dirty();
     let _ = st.persist().await;
     StatusCode::OK
-}
-
-/// `\\?\C:\Music` -> `C:\Music` so paths look sane in the UI.
-fn strip_extended(p: &FsPath) -> PathBuf {
-    let s = p.to_string_lossy();
-    if let Some(rest) = s.strip_prefix(r"\\?\") {
-        return PathBuf::from(rest);
-    }
-    p.to_path_buf()
 }
 
 // ---------------------------------------------------------------------------

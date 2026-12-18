@@ -92,6 +92,21 @@ pub fn state_path() -> PathBuf {
         .join("state.json")
 }
 
+pub fn normalize_folder(path: &Path) -> String {
+    let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let text = canonical.to_string_lossy();
+    #[cfg(windows)]
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        if let Some(share) = rest.strip_prefix(r"UNC\") {
+            return format!(r"\\{share}");
+        }
+        if rest.as_bytes().get(1) == Some(&b':') {
+            return rest.to_owned();
+        }
+    }
+    text.into_owned()
+}
+
 /// Runtime library: persisted fields plus an in-memory id -> index map.
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Library {
